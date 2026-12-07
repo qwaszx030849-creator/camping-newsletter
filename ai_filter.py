@@ -870,7 +870,9 @@ def _balance_items(items: List[ContentItem], pool: List[ContentItem], count: int
     }
     default_category_limit = count
     category_limits = {
-        "후기인사이트": 2,
+        # 후기 사례는 다른 운영 자료가 충분할 때만 5개 안팎으로 제한하고,
+        # 후기만 수집된 주에는 목표 기사 수를 채울 수 있어야 합니다.
+        "후기인사이트": count,
         "운영노하우": count,
         "시즌운영": 2,
         "장박운영": 2,
@@ -958,7 +960,7 @@ def _balance_items(items: List[ContentItem], pool: List[ContentItem], count: int
         and is_fixed_operator_item(candidate)
         and not _is_hard_rejected(candidate)
     ]
-    review_limit = 2
+    review_limit = 5 if len(business_available) >= 2 or len(safety_season_available) >= 2 else count
 
     selected = []
     selected_urls = set()
@@ -967,7 +969,7 @@ def _balance_items(items: List[ContentItem], pool: List[ContentItem], count: int
     publishers = {}
     review_count = 0
 
-    def can_add(item: ContentItem) -> bool:
+    def can_add(item: ContentItem, allow_review_overflow: bool = False) -> bool:
         if item.url in selected_urls or _is_hard_rejected(item):
             return False
         if _is_similar_topic(item, selected):
@@ -977,7 +979,7 @@ def _balance_items(items: List[ContentItem], pool: List[ContentItem], count: int
         publisher_limit = count if publisher.startswith("cafe.naver.com/") else 2
         if publishers.get(publisher, 0) >= publisher_limit:
             return False
-        if is_review_like(item) and review_count >= review_limit:
+        if is_review_like(item) and review_count >= review_limit and not allow_review_overflow:
             return False
         source = _source_group(item)
         if source_count.get(source, 0) >= source_limits.get(source, 3):
@@ -1042,6 +1044,17 @@ def _balance_items(items: List[ContentItem], pool: List[ContentItem], count: int
             add(item)
         if len(selected) >= count:
             break
+
+    # If the source pool contains only usable reviews, do not publish a
+    # short edition just because the normal review mix cap was reached.
+    if len(selected) < count and review_limit >= count:
+        for item, score in scored_pool:
+            if score < MIN_FILL_SCORE or item.url in selected_urls:
+                continue
+            if can_add(item, allow_review_overflow=True):
+                add(item)
+            if len(selected) >= count:
+                break
 
     return prioritize_operator_slots(selected)
 
