@@ -2,6 +2,7 @@
 Naver Blog Search Collector
 네이버 블로그 검색 API를 사용하여 캠핑 관련 블로그 포스트를 수집합니다.
 """
+import re
 import requests
 from datetime import datetime
 from typing import List
@@ -37,18 +38,18 @@ class NaverBlogCollector(BaseCollector):
         "캠지기", "관리인", "직원 관리", "인력 관리", "체크리스트",
         "체크인", "체크아웃", "청소", "청결", "위생", "안전 관리",
         # 마케팅 관련
-        "마케팅", "네이버플레이스", "네이버 플레이스", "인스타그램", "블로그 마케팅",
-        "상위노출", "검색 최적화", "홍보", "온라인 마케팅", "sns 마케팅",
-        "브랜딩", "입소문", "바이럴",
+        # '상위노출/홍보/바이럴/브랜딩'은 대행사 영업글에 가장 많이 등장해서 제거
+        "마케팅", "네이버플레이스", "네이버 플레이스", "인스타그램",
+        "입소문",
         # 시설/투자 관련
         "시설 개선", "리모델링", "시설 투자", "사이트 조성", "데크 시공",
         "화장실 리모델링", "샤워실", "개수대", "전기 시설", "와이파이",
         # 사업 전략
         "성수기 대비", "비수기 전략", "비수기 매출", "계절별 운영",
         "이벤트 기획", "프로그램 운영", "체험 프로그램",
-        "위탁 운영", "위탁경영", "프랜차이즈",
+        # '위탁 운영/프랜차이즈/지원사업/보조금'은 영업·지역공고 유입 통로라 제거
         # 제도/정책
-        "야영장 등록", "인허가", "지원사업", "보조금", "지원금",
+        "야영장 등록", "인허가", "책임보험", "과태료",
         "안전점검", "소방 점검", "위생 점검",
         # 차별화/벤치마킹
         "차별화", "경쟁력", "벤치마킹", "성공 사례", "성공 비결",
@@ -104,13 +105,39 @@ class NaverBlogCollector(BaseCollector):
         "캠핑장 창업", "창업 비용", "창업자금", "사업자금",
     ]
 
+    # '아이/예약/관리/양도'처럼 거의 모든 글에 있는 단어는 제외.
+    # 이 단어들 때문에 매매·자판기 영업글까지 '후기 인사이트'로 통과하고 있었음.
     REVIEW_INSIGHT_SIGNALS = [
         "재방문", "또 가고", "사장님 친절", "친절", "응대",
         "청결", "깨끗", "화장실", "샤워실", "개수대",
-        "수영장", "물놀이", "아이", "체험", "프로그램",
+        "수영장", "물놀이", "체험", "프로그램",
         "반려견", "애견", "울타리", "사이트 간격", "사이트 배치",
-        "매너타임", "소음", "환불", "양도", "예약", "불편", "관리",
+        "매너타임", "소음", "환불", "불편", "단점", "주차",
     ]
+    REVIEW_INSIGHT_MIN = 2
+
+    # 판매·영업 글과 캠퍼 개인 기록은 점수와 관계없이 수집 단계에서 제외
+    COMMERCIAL_TITLE = [
+        "매매", "급매", "매물", "분양", "양도", "임대", "경매",
+        "위탁운영", "위탁 운영", "사장님께", "사장님들께", "대표님께",
+        "무료 상담", "상담 신청", "견적",
+        "솔캠", "좌식세팅", "좌식 세팅", "장비 세팅", "캠핑일기", "캠핑 일기",
+        "가볼만한곳", "가볼만한 곳", "동계캠", "브이로그",
+    ]
+    COMMERCIAL_TEXT = [
+        "원고료", "협찬", "제공받아", "체험단", "상담 문의", "무료 상담", "견적 문의",
+        "카톡 상담", "카카오톡 상담", "오픈채팅", "문의 주시면", "전화 주세요",
+        "매매가", "권리금", "가입 상담", "보험 상담",
+    ]
+    DIARY_DATE_PATTERN = re.compile(r"\d{6}\s*~\s*\d{6}")
+
+    def _is_commercial_or_diary(self, title: str, combined_lower: str) -> bool:
+        title_lower = title.lower()
+        if any(t in title_lower for t in self.COMMERCIAL_TITLE):
+            return True
+        if any(t in combined_lower for t in self.COMMERCIAL_TEXT):
+            return True
+        return bool(self.DIARY_DATE_PATTERN.search(title))
 
     def collect(self, keywords: List[str], max_items_per_keyword: int = 10) -> List[ContentItem]:
         """
@@ -175,11 +202,15 @@ class NaverBlogCollector(BaseCollector):
                     if any(term.lower() in combined_lower for term in competitor_promo_terms):
                         continue
 
+                    # 후기 인사이트 예외를 적용하기 전에 영업글·개인 기록부터 제거
+                    if self._is_commercial_or_diary(title, combined_lower):
+                        continue
+
                     # 2단계: 운영자 관점 점수 계산
                     operator_score = sum(1 for w in self.OPERATOR_SIGNALS if w in combined_lower)
                     visitor_score = sum(1 for w in self.VISITOR_SIGNALS if w in combined_lower)
                     review_insight_score = sum(1 for w in self.REVIEW_INSIGHT_SIGNALS if w in combined_lower)
-                    has_review_insight = review_insight_score >= 1
+                    has_review_insight = review_insight_score >= self.REVIEW_INSIGHT_MIN
                     
                     # 운영자 신호가 약하더라도 후기 안에 운영 포인트가 있으면 후보로 남김
                     if operator_score < 2 and not has_review_insight:

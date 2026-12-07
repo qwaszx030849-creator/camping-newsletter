@@ -24,6 +24,8 @@ class ContentItem:
     score: float = 0.0  # AI relevance score
     evidence_basis: str = "search_excerpt"
     insight: dict = field(default_factory=dict)
+    # 본문 수집용 보조 URL (예: 네이버 뉴스 n.news.naver.com 링크). url에는 언론사 원문 링크를 둠.
+    alt_url: str = ""
 
     def to_dict(self) -> dict:
         return {

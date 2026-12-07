@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse, urlunparse
 TARGET_ITEMS = 10
 TARGET_CANDIDATES = 30
 MAX_ARTICLE_AGE_MONTHS = 3
-INSIGHT_TAGS = ("운영", "시설", "이벤트", "고객경험", "안전/리스크", "시즌")
+INSIGHT_TAGS = ("운영", "시설", "이벤트", "고객경험", "안전/리스크", "시즌", "시장동향")
 
 REVIEW_QUERIES = [
     "캠핑장 재방문 후기", "캠핑장 또 가고 싶은",
@@ -36,6 +36,18 @@ OPERATOR_QUERIES = [
     "캠핑장 운영 트렌드",
     "숙박업 매출 데이터 마케팅",
     "야영장 소비 트렌드 통계",
+]
+# 시장 수치·제도 변화·운영자 의사결정 기사(데일리안 "불 꺼진 캠핑장" 유형)
+MARKET_QUERIES = [
+    "캠핑장 이용자 감소",
+    "캠핑장 폐업 증가",
+    "캠핑장 이용료 인상",
+    "테트 사이트 카라반 전환",
+    "글램핑 카라반 수요 증가",
+    "캠핑이용자 실태조사",
+    "야영장 법 개정",
+    "야영장 책임보험 의무",
+    "야영장 과태료",
 ]
 SAFETY_QUERIES = [
     "캠핑장 안전관리 정책",
@@ -65,7 +77,7 @@ SEASON_QUERIES = {
 
 def review_queries(month):
     season = "spring" if month in (3, 4, 5) else "summer" if month in (6, 7, 8) else "autumn" if month in (9, 10, 11) else "winter"
-    return REVIEW_QUERIES + OPERATOR_QUERIES + SAFETY_QUERIES + WINTER_QUERIES + SEASON_QUERIES[season]
+    return REVIEW_QUERIES + OPERATOR_QUERIES + MARKET_QUERIES + SAFETY_QUERIES + WINTER_QUERIES + SEASON_QUERIES[season]
 
 
 def insight_tags(item):
@@ -78,6 +90,7 @@ def insight_tags(item):
         ("안전/리스크", ("환불", "예약취소", "오버부킹", "위생", "단속", "사고", "매너타임")),
         ("시즌", ("장마", "우천", "여름", "겨울", "성수기", "비수기", "가을", "봄")),
         ("운영", ("체크인", "입실", "퇴실", "청소", "운영", "관리", "동선", "분리수거")),
+        ("시장동향", ("이용자", "실태조사", "개업", "폐업", "수요", "통계", "이용료", "객단가")),
     )
     tags = [tag for tag, words in rules if any(word in text for word in words)]
     return tags[:4] or ["운영"]

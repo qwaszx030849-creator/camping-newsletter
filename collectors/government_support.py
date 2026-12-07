@@ -35,6 +35,15 @@ class GovernmentSupportCollector(BaseCollector):
         "캠핑장 민원 대응",
         "야영장 등록 기준",
         "캠핑장 인허가",
+        # 의무·과태료·제도 변화
+        "야영장 책임보험",
+        "야영장 과태료",
+        "야영장 관광진흥법",
+        "글램핑 불법",
+        "미등록 야영장",
+        # 계절 안전 (겨울: 화재·일산화탄소·동파)
+        "캠핑장 일산화탄소",
+        "캠핑장 겨울 화재",
     ]
     
     def __init__(self):
@@ -80,9 +89,11 @@ class GovernmentSupportCollector(BaseCollector):
                     relevance_keywords = [
                         "안전", "등록", "인허가", "기준", "점검", "화재",
                         "물놀이", "민원", "위생", "소방", "야영장",
+                        "보험", "과태료", "법", "불법", "일산화탄소",
                     ]
                     local_notice_keywords = [
-                        "지원사업", "보조금", "공모", "모집", "신청", "융자",
+                        # '신청' 단독은 제도 기사(등록 신청 등)까지 지워서 '신청 접수'로 좁힘
+                        "지원사업", "보조금", "공모", "모집", "신청 접수", "융자",
                         "시설개선 지원", "교육 실시", "집합 안전교육",
                     ]
                     is_relevant = any(kw in title or kw in description for kw in relevance_keywords)
