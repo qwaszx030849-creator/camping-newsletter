@@ -129,6 +129,16 @@ class NaverBlogCollector(BaseCollector):
         "카톡 상담", "카카오톡 상담", "오픈채팅", "문의 주시면", "전화 주세요",
         "매매가", "권리금", "가입 상담", "보험 상담",
     ]
+    MARKETING_VENDOR_TITLE = [
+        "캠핑장마케팅", "캠핑장 마케팅 업체", "캠핑장 광고", "마케팅 업체",
+        "마케팅 회사", "마케팅 대행", "광고 대행", "홍보 대행", "광고 대행사",
+        "마케팅 대행사", "상위노출", "검색광고", "플레이스 광고", "광고비",
+    ]
+    MARKETING_VENDOR_TEXT = [
+        "마케팅 업체", "마케팅 회사", "마케팅 대행", "광고 대행", "홍보 대행",
+        "대행사", "상위노출", "상위 노출", "검색광고", "플레이스 광고",
+        "무료 진단", "성과 보장", "상담 문의", "견적 문의", "문의하기",
+    ]
     DIARY_DATE_PATTERN = re.compile(r"\d{6}\s*~\s*\d{6}")
 
     def _is_commercial_or_diary(self, title: str, combined_lower: str) -> bool:
@@ -136,6 +146,10 @@ class NaverBlogCollector(BaseCollector):
         if any(t in title_lower for t in self.COMMERCIAL_TITLE):
             return True
         if any(t in combined_lower for t in self.COMMERCIAL_TEXT):
+            return True
+        if any(t in title_lower for t in self.MARKETING_VENDOR_TITLE):
+            return True
+        if any(t in combined_lower for t in self.MARKETING_VENDOR_TEXT):
             return True
         return bool(self.DIARY_DATE_PATTERN.search(title))
 

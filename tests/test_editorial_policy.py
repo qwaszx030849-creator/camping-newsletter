@@ -241,6 +241,26 @@ class EditorialTests(unittest.TestCase):
         )
         self.assertTrue(_is_hard_rejected(item))
 
+    def test_marketing_vendor_advertorial_is_rejected(self):
+        item = ContentItem(
+            title="캠핑장마케팅 캠핑장광고 검색부터 예약까지 연결하는 콘텐츠 전략",
+            url="https://blog.naver.com/agency/1",
+            source="네이버 블로그",
+            description="캠핑장 광고와 검색 노출을 높이는 콘텐츠 전략을 안내하는 업체 글입니다. 마케팅 상담과 견적 문의가 가능합니다.",
+            published_date=datetime(2026, 12, 1),
+        )
+        self.assertTrue(_is_hard_rejected(item))
+
+    def test_data_based_marketing_article_is_not_rejected_only_for_marketing(self):
+        item = ContentItem(
+            title="캠핑장 마케팅 데이터를 활용한 재방문율 분석",
+            url="https://news.example.com/marketing-data",
+            source="네이버 뉴스",
+            description="숙박업의 예약률과 재방문율 데이터를 분석해 고객 경험과 운영 의사결정에 활용하는 기사입니다. 채널별 유입과 고객 행동을 비교해 현장 운영 개선에 연결한 사례를 다룹니다.",
+            published_date=datetime(2026, 12, 1),
+        )
+        self.assertFalse(_is_hard_rejected(item))
+
     def test_sponsorship_hidden_in_body_is_excluded(self):
         from collectors.public_review import enrich_public_reviews
         with patch("collectors.public_review.requests.get") as get:

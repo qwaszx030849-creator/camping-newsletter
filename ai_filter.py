@@ -457,6 +457,18 @@ _COMMERCIAL_TEXT = [
     "견적 문의", "카톡 상담", "카카오톡 상담", "오픈채팅", "문의 주시면",
     "전화 주세요", "매매가", "권리금", "가입 상담", "보험 상담", "상담 신청",
 ]
+# 마케팅 업체의 검색 유입형 영업글. 일반적인 마케팅·데이터 분석 기사는
+# 허용하되, 캠핑장 대상 서비스 판매 신호가 제목이나 본문에 드러난 경우만 차단한다.
+_MARKETING_VENDOR_TITLE = [
+    "캠핑장마케팅", "캠핑장 마케팅 업체", "캠핑장 광고", "마케팅 업체",
+    "마케팅 회사", "마케팅 대행", "광고 대행", "홍보 대행", "광고 대행사",
+    "마케팅 대행사", "상위노출", "검색광고", "플레이스 광고", "광고비",
+]
+_MARKETING_VENDOR_TEXT = [
+    "마케팅 업체", "마케팅 회사", "마케팅 대행", "광고 대행", "홍보 대행",
+    "대행사", "상위노출", "상위 노출", "검색광고", "플레이스 광고",
+    "무료 진단", "성과 보장", "상담 문의", "견적 문의", "문의하기",
+]
 # 캠퍼 개인 기록(일기/장비세팅/여행): 모든 소스에서 탈락
 _CAMPER_DIARY_TITLE = [
     "솔캠", "솔로캠핑", "좌식세팅", "좌식 세팅", "장비 세팅", "캠핑일기",
@@ -475,6 +487,10 @@ def _is_commercial_or_diary(item: ContentItem) -> bool:
         if any(t in title for t in _COMMERCIAL_TITLE):
             return True
         if any(t in combined for t in _COMMERCIAL_TEXT):
+            return True
+        if any(t in title for t in _MARKETING_VENDOR_TITLE):
+            return True
+        if any(t in combined for t in _MARKETING_VENDOR_TEXT):
             return True
     if any(t in title for t in _CAMPER_DIARY_TITLE):
         return True
