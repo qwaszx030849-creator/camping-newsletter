@@ -839,6 +839,54 @@ def _is_similar_topic(item: ContentItem, selected: List[ContentItem]) -> bool:
     return any(same_article(item, previous) for previous in selected)
 
 
+def _is_campground_review_candidate(item: ContentItem) -> bool:
+    """방문 경험과 시설 관찰이 있는 캠핑장 후기를 식별한다."""
+    if item.source != "네이버 블로그" and not item.source.startswith("카페:"):
+        return False
+    if _is_hard_rejected(item):
+        return False
+    title = (item.title or "").lower()
+    text = f"{item.title} {item.description}".lower()
+    title_markers = ("후기", "다녀", "방문", "추천", "이용", "솔직", "캠핑장")
+    evidence_markers = (
+        "화장실", "샤워실", "개수대", "사이트", "사장님", "매너타임",
+        "수영장", "체험", "반려견", "애견", "청소", "동선", "울타리",
+    )
+    return any(marker in title for marker in title_markers) and any(
+        marker in text for marker in evidence_markers
+    )
+
+
+def _ensure_review_mix(selected: List[ContentItem], pool: List[ContentItem], count: int) -> List[ContentItem]:
+    """AI가 운영 기사만 고른 경우에도 참고용 후기 최소 3개를 보충한다."""
+    result = list(selected)
+    selected_urls = {item.url for item in result}
+    review_count = sum(1 for item in result if _is_campground_review_candidate(item))
+    if review_count >= min(3, count):
+        return result[:count]
+
+    candidates = sorted(
+        (
+            item for item in pool
+            if item.url not in selected_urls
+            and _is_campground_review_candidate(item)
+            and _rule_based_score(item) >= 2.0
+        ),
+        key=_rule_based_score,
+        reverse=True,
+    )
+    for candidate in candidates:
+        if len(result) >= count or review_count >= min(3, count):
+            break
+        if _is_similar_topic(candidate, result):
+            continue
+        candidate.category = _classify_category(candidate)
+        result.append(candidate)
+        selected_urls.add(candidate.url)
+        review_count += 1
+    return result[:count]
+
+
 def _source_group(item: ContentItem) -> str:
     """소스 상한 적용을 위한 출처 그룹명."""
     if item.source.startswith("카페:"):
@@ -1220,6 +1268,7 @@ def filter_content(items: List[ContentItem], count: int = NEWSLETTER_ITEMS_COUNT
         return _rule_based_filter(eligible_items, count)
 
     balanced = _balance_items(filtered, eligible_items, count)
+    balanced = _ensure_review_mix(balanced, eligible_items, count)
     if len(balanced) != len(filtered):
         print(f"    소스 균형 보정: {len(filtered)}개 → {len(balanced)}개")
     filtered = balanced
