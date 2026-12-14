@@ -65,6 +65,7 @@ class EditorialTests(unittest.TestCase):
         selected = _balance_items(reviews + business, reviews + business, 10)
         categories = [item.category for item in selected]
         self.assertGreaterEqual(sum(categories.count(category) for category in ("매출전략", "산업동향", "마케팅")), 2)
+        self.assertGreaterEqual(categories.count("후기인사이트"), 2)
         self.assertLessEqual(categories.count("후기인사이트"), 5)
 
     def test_safety_and_winter_topics_are_prioritized_over_reviews(self):

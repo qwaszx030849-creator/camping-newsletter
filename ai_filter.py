@@ -1050,6 +1050,25 @@ def _balance_items(items: List[ContentItem], pool: List[ContentItem], count: int
         if len(selected) >= count:
             return prioritize_operator_slots(selected)
 
+    # 후기 후보가 충분한데도 AI가 운영 기사만 골라 본문에서 사라지지 않도록
+    # 운영 자료를 먼저 확보한 뒤, 운영자가 참고할 만한 후기 최대 3개를 보장한다.
+    review_candidates = sorted(
+        [
+            candidate for candidate in all_pool
+            if is_review_like(candidate) and not _is_hard_rejected(candidate)
+        ],
+        key=lambda candidate: _rule_based_score(candidate),
+        reverse=True,
+    )
+    review_target = min(3, count)
+    for candidate in review_candidates:
+        if review_count >= review_target or len(selected) >= count:
+            break
+        if _rule_based_score(candidate) < MIN_FILL_SCORE:
+            continue
+        if can_add(candidate):
+            add(candidate)
+
     scored_pool = [(item, _rule_based_score(item)) for item in pool if item.url not in selected_urls]
     scored_pool.sort(key=lambda x: x[1], reverse=True)
 
