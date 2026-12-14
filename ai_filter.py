@@ -887,6 +887,24 @@ def _ensure_review_mix(selected: List[ContentItem], pool: List[ContentItem], cou
     return result[:count]
 
 
+def backfill_items_from_candidates(
+    selected: List[ContentItem], candidates: List[ContentItem], count: int
+) -> List[ContentItem]:
+    """발행 직전 교체 후보 풀로 부족한 본문을 채운다."""
+    result = _ensure_review_mix(selected, candidates, count)
+    selected_urls = {item.url for item in result}
+    for candidate in sorted(candidates, key=_rule_based_score, reverse=True):
+        if len(result) >= count:
+            break
+        if candidate.url in selected_urls or _is_hard_rejected(candidate):
+            continue
+        if _is_similar_topic(candidate, result):
+            continue
+        result.append(candidate)
+        selected_urls.add(candidate.url)
+    return result[:count]
+
+
 def _source_group(item: ContentItem) -> str:
     """소스 상한 적용을 위한 출처 그룹명."""
     if item.source.startswith("카페:"):

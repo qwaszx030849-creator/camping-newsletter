@@ -3,7 +3,7 @@ from unittest.mock import patch, mock_open
 import json
 from datetime import datetime
 from collectors.base import BaseCollector, ContentItem
-from ai_filter import _balance_items, _classify_category, _ensure_review_mix, _is_campground_review_candidate, _is_hard_rejected, _parse_json_response, prepare_replacement_candidates
+from ai_filter import _balance_items, _classify_category, _ensure_review_mix, _is_campground_review_candidate, _is_hard_rejected, _parse_json_response, backfill_items_from_candidates, prepare_replacement_candidates
 from editorial_policy import same_article, evidence_summary, fallback_insight, normalize_insight
 from newsletter_generator import get_week_info, generate_newsletter_json, generate_newsletter_text
 from review_replacements import _is_operator_candidate, edit_items
@@ -80,6 +80,20 @@ class EditorialTests(unittest.TestCase):
         reviews = [review(i) for i in range(5)]
         selected = _ensure_review_mix(operations[:2], operations + reviews, 10)
         self.assertGreaterEqual(sum(1 for item in selected if _is_campground_review_candidate(item)), 3)
+
+    def test_publish_backfill_fills_short_edition_with_reviews(self):
+        selected = [ContentItem(
+            title="캠핑장 운영 기사",
+            url="https://news.example.com/selected",
+            source="네이버 뉴스",
+            description="캠핑장 운영과 안전 기준을 다룬 기사입니다. 현장 점검 항목을 확인할 수 있습니다.",
+            category="시설안전",
+            published_date=datetime(2026, 12, 1),
+        )]
+        candidates = [review(i) for i in range(5)]
+        result = backfill_items_from_candidates(selected, candidates, 5)
+        self.assertEqual(len(result), 5)
+        self.assertGreaterEqual(sum(1 for item in result if _is_campground_review_candidate(item)), 3)
 
     def test_safety_and_winter_topics_are_prioritized_over_reviews(self):
         reviews = [review(i) for i in range(8)]

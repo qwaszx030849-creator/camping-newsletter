@@ -25,7 +25,7 @@ from collectors.naver_news import NaverNewsCollector
 from collectors.cafe_collector import NaverCafeCollector
 from collectors.government_support import GovernmentSupportCollector
 from collectors.kin_collector import NaverKinCollector
-from ai_filter import filter_content, prepare_replacement_candidates, _extract_keywords
+from ai_filter import backfill_items_from_candidates, filter_content, prepare_replacement_candidates, _extract_keywords
 from newsletter_generator import save_newsletter, get_week_info
 from kakao_sender import send_newsletter
 
@@ -286,7 +286,7 @@ def run_newsletter_pipeline(test_mode: bool = True, skip_send: bool = False, for
         if existing.get("review_status") in ("reviewed", "approved", "published", "edited", "replaced", "deleted") or (
             len(existing.get("items", [])) == TARGET_ITEMS
             and len(existing.get("review_candidates", [])) >= TARGET_CANDIDATES
-            and existing.get("quality", {}).get("editorial_version") == 13
+            and existing.get("quality", {}).get("editorial_version") == 14
             and _edition_dates_are_valid(existing, issue_date)
             and _edition_insights_are_valid(existing)
         ):
@@ -309,6 +309,11 @@ def run_newsletter_pipeline(test_mode: bool = True, skip_send: bool = False, for
 
     filtered_items = filter_content(all_items, count=TARGET_ITEMS)
     replacement_candidates = prepare_replacement_candidates(all_items, filtered_items)
+    if len(filtered_items) < TARGET_ITEMS:
+        filtered_items = backfill_items_from_candidates(
+            filtered_items, replacement_candidates, TARGET_ITEMS
+        )
+        replacement_candidates = prepare_replacement_candidates(all_items, filtered_items)
     print(f"총 {len(all_items)}개 중 {len(filtered_items)}개 선별")
 
     # 3단계: 뉴스레터 생성
