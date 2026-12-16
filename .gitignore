@@ -24,3 +24,6 @@ out/
 
 # Run logs
 run_output*.txt
+
+# Naver login cookies (sensitive)
+naver_cookies.json

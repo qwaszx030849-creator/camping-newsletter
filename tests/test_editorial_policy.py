@@ -1,21 +1,24 @@
 import unittest
 from unittest.mock import patch, mock_open
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from collectors.base import BaseCollector, ContentItem
 from ai_filter import _balance_items, _classify_category, _ensure_review_mix, _is_campground_review_candidate, _is_hard_rejected, _parse_json_response, backfill_items_from_candidates, prepare_replacement_candidates
 from editorial_policy import same_article, evidence_summary, fallback_insight, normalize_insight
 from newsletter_generator import get_week_info, generate_newsletter_json, generate_newsletter_text
 from review_replacements import _is_operator_candidate, edit_items
 
-def review(i):
+def days_ago(days=7):
+    return datetime.now() - timedelta(days=days)
+
+def review(i, published=None):
     return ContentItem(
         title=f"{i} 솔숲 캠핑장 {chr(0xAC00 + i * 50)} 별도 후기",
         url=f"https://blog.naver.com/author{i}/{10000+i}",
         source="네이버 블로그",
         description="화장실 청결과 샤워실 온수가 좋았고 매너타임 순찰이 있었습니다. 아이들이 이용하는 시간에도 공용 공간을 여러 차례 청소하고 소모품을 보충하는 모습을 보았습니다.",
         category="후기인사이트",
-        published_date=datetime(2026, 9, 15),
+        published_date=published or days_ago(),
     )
 
 class EditorialTests(unittest.TestCase):
@@ -60,7 +63,7 @@ class EditorialTests(unittest.TestCase):
             source="네이버 뉴스",
             description="캠핑장 매출과 예약률을 데이터로 분석한 운영 사례와 소비 트렌드 조사 결과입니다. 실제 운영 지표와 고객 수요 변화를 함께 비교할 수 있는 자료입니다.",
             category="산업동향",
-            published_date=datetime(2026, 9, 15),
+            published_date=days_ago(),
         ) for i in range(6)]
         selected = _balance_items(reviews + business, reviews + business, 10)
         categories = [item.category for item in selected]
@@ -75,7 +78,7 @@ class EditorialTests(unittest.TestCase):
             source="네이버 뉴스",
             description="캠핑장 안전과 운영 기준을 점검하는 기사입니다. 현장 관리 항목과 대응 절차를 확인할 수 있습니다.",
             category="시설안전",
-            published_date=datetime(2026, 12, 1),
+            published_date=days_ago(),
         ) for i in range(6)]
         reviews = [review(i) for i in range(5)]
         selected = _ensure_review_mix(operations[:2], operations + reviews, 10)
@@ -88,7 +91,7 @@ class EditorialTests(unittest.TestCase):
             source="네이버 뉴스",
             description="캠핑장 운영과 안전 기준을 다룬 기사입니다. 현장 점검 항목을 확인할 수 있습니다.",
             category="시설안전",
-            published_date=datetime(2026, 12, 1),
+            published_date=days_ago(),
         )]
         candidates = [review(i) for i in range(5)]
         result = backfill_items_from_candidates(selected, candidates, 5)
@@ -103,14 +106,14 @@ class EditorialTests(unittest.TestCase):
             source="네이버 뉴스",
             description="겨울철 캠핑장 운영에서 수도 배관 동파와 난방 설비 점검이 중요합니다. 장박 고객의 장기 이용 조건, 점검 기록, 비상 연락 체계를 함께 마련해야 합니다.",
             category="후기인사이트",
-            published_date=datetime(2026, 10, 15),
+            published_date=days_ago(),
         ), ContentItem(
             title="캠핑장 안전기준과 전기 화재 예방 점검 사례",
             url="https://news.example.com/safety",
             source="구글 뉴스",
             description="캠핑장 안전기준에 맞춰 분전함과 누전 차단기, 소화기, 대피 동선을 점검한 운영 사례입니다. 점검 결과와 조치 내용을 기록해 재발을 막습니다.",
             category="후기인사이트",
-            published_date=datetime(2026, 10, 15),
+            published_date=days_ago(),
         )]
         selected = _balance_items(reviews + safety, reviews + safety, 10)
         categories = [item.category for item in selected]
@@ -123,14 +126,14 @@ class EditorialTests(unittest.TestCase):
             url="https://example.com/winter",
             source="네이버 뉴스",
             description="동파 예방과 장박 고객 관리, 난방 점검 기준을 정리한 자료입니다.",
-            published_date=datetime(2026, 10, 15),
+            published_date=days_ago(),
         )
         safety = ContentItem(
             title="야영장 안전기준과 전기 화재 예방",
             url="https://example.com/safety",
             source="네이버 뉴스",
             description="분전함과 누전 차단기, 소화기, 대피 동선을 점검하는 안전관리 자료입니다.",
-            published_date=datetime(2026, 10, 15),
+            published_date=days_ago(),
         )
         self.assertIn(_classify_category(winter), ("시즌운영", "장박운영"))
         self.assertEqual(_classify_category(safety), "시설안전")
@@ -143,7 +146,7 @@ class EditorialTests(unittest.TestCase):
             source="네이버 블로그",
             description="동파와 전기 안전, 장박 고객 안내를 운영 점검표로 정리한 자료입니다. 겨울철 시설 점검 주기와 비상 연락 기준까지 함께 기록한 운영 자료입니다.",
             category="운영노하우",
-            published_date=datetime(2026, 10, 15),
+            published_date=days_ago(),
         )
         selected = _balance_items(reviews + [operation], reviews + [operation], 4)
         self.assertEqual(selected[0].url, operation.url)
@@ -156,7 +159,7 @@ class EditorialTests(unittest.TestCase):
             source="네이버 블로그",
             description="12월부터 장박 사이트를 운영하는 캠핑장을 방문한 후기입니다. 사이트와 화장실 이용 경험을 적었습니다.",
             category="장박운영",
-            published_date=datetime(2026, 10, 15),
+            published_date=days_ago(),
         )
         news = ContentItem(
             title="야영장 동계 안전기준 점검 기사",
@@ -164,7 +167,7 @@ class EditorialTests(unittest.TestCase):
             source="네이버 뉴스",
             description="동계 야영장 안전기준과 전기·난방 설비 점검 필요성을 다룬 기사입니다. 반복 사고를 줄이기 위해 점검 기록과 현장 대응 체계를 함께 확인해야 한다는 내용입니다.",
             category="시설안전",
-            published_date=datetime(2026, 10, 15),
+            published_date=days_ago(),
         )
         selected = _balance_items(reviews + [long_stay_review, news], reviews + [long_stay_review, news], 4)
         self.assertEqual(selected[0].url, news.url)
@@ -210,7 +213,7 @@ class EditorialTests(unittest.TestCase):
             source="네이버 뉴스",
             description="캠핑 인구 변화와 시장 동향을 조사한 통계 자료입니다. 예약 수요 변화를 운영 판단에 참고할 수 있고, 실제 수요와 시설 공급의 차이를 함께 점검할 수 있는 자료입니다.",
             category="리스크관리",
-            published_date=datetime(2026, 9, 15),
+            published_date=days_ago(),
         )
         self.assertEqual(_classify_category(item), "산업동향")
         self.assertFalse(_is_hard_rejected(item))
@@ -244,7 +247,7 @@ class EditorialTests(unittest.TestCase):
             url="https://example.com/game",
             source="네이버 블로그",
             description="캠핑장을 소재로 한 게임의 첫인상과 게임 특징을 소개하는 글입니다. 운영 사례가 아닌 게임 콘텐츠입니다.",
-            published_date=datetime(2026, 10, 10),
+            published_date=days_ago(),
         )
         self.assertTrue(_is_hard_rejected(item))
 
@@ -265,7 +268,7 @@ class EditorialTests(unittest.TestCase):
             url="https://blog.naver.com/taxfirm/1",
             source="네이버 블로그",
             description="세무법인에서 캠핑장 사장님을 위한 절세 상담과 세금 신고 대행을 안내합니다. 상담 문의를 남겨주세요.",
-            published_date=datetime(2026, 10, 15),
+            published_date=days_ago(),
         )
         self.assertTrue(_is_hard_rejected(item))
 
@@ -275,7 +278,7 @@ class EditorialTests(unittest.TestCase):
             url="https://blog.naver.com/agency/1",
             source="네이버 블로그",
             description="캠핑장 광고와 검색 노출을 높이는 콘텐츠 전략을 안내하는 업체 글입니다. 마케팅 상담과 견적 문의가 가능합니다.",
-            published_date=datetime(2026, 12, 1),
+            published_date=days_ago(),
         )
         self.assertTrue(_is_hard_rejected(item))
 
@@ -285,7 +288,7 @@ class EditorialTests(unittest.TestCase):
             url="https://news.example.com/marketing-data",
             source="네이버 뉴스",
             description="숙박업의 예약률과 재방문율 데이터를 분석해 고객 경험과 운영 의사결정에 활용하는 기사입니다. 채널별 유입과 고객 행동을 비교해 현장 운영 개선에 연결한 사례를 다룹니다.",
-            published_date=datetime(2026, 12, 1),
+            published_date=days_ago(),
         )
         self.assertFalse(_is_hard_rejected(item))
 
@@ -330,7 +333,7 @@ class EditorialTests(unittest.TestCase):
             "lesson": "시설 차이를 예약 전에 보여주는 점을 배울 수 있습니다.",
             "apply": "사이트별 관리 부담과 안내 방식을 확인합니다.",
         })
-        text = generate_newsletter_text([item], get_week_info(datetime(2026, 9, 21)))
+        text = generate_newsletter_text([item], get_week_info())
         self.assertIn("💡 참고할 부분:", text)
         self.assertNotIn("확인된 강점", text)
         self.assertNotIn("운영자가 배울 점", text)
@@ -340,7 +343,7 @@ class EditorialTests(unittest.TestCase):
         item = review(1)
         item.summary = "확인된 자료 발췌: 원문 전체를 그대로 붙이면 안 되는 긴 발췌문입니다. 운영 적용 제안: 청소 기준을 점검합니다."
         item.insight = {"lesson": "청소 기준과 점검 루틴을 참고할 수 있습니다."}
-        text = generate_newsletter_text([item], get_week_info(datetime(2026, 9, 21)))
+        text = generate_newsletter_text([item], get_week_info())
         self.assertIn("💡 참고할 부분:", text)
         self.assertNotIn("확인된 자료 발췌", text)
         self.assertNotIn("원문 전체를 그대로 붙이면", text)
@@ -357,14 +360,14 @@ class EditorialTests(unittest.TestCase):
         self.assertEqual([item["index"] for item in parsed], [0, 1])
 
     def test_shortfall_is_visible(self):
-        edition = generate_newsletter_json([review(1)], get_week_info(datetime(2026, 9, 21)), [])
+        edition = generate_newsletter_json([review(1)], get_week_info(), [])
         self.assertEqual(edition["quality"]["items_shortfall"], 9)
         self.assertEqual(edition["quality"]["candidates_shortfall"], 30)
 
     def test_articles_older_than_three_months_or_undated_are_rejected(self):
         from editorial_policy import is_recent_article
         issue_date = datetime(2026, 9, 21)
-        self.assertTrue(is_recent_article(review(1), issue_date))
+        self.assertTrue(is_recent_article(review(1, datetime(2026, 9, 15)), issue_date))
         old = review(2)
         old.published_date = datetime(2026, 6, 20)
         self.assertFalse(is_recent_article(old, issue_date))
@@ -389,7 +392,7 @@ class EditorialTests(unittest.TestCase):
         from main import run_newsletter_pipeline
         existing = json.dumps({
             "review_status": "draft",
-            "items": [{"title": "old", "url": "https://example.com/old", "source": "네이버 뉴스", "published_date": "2026-01-01T00:00:00"}],
+            "items": [{"title": "old", "url": "https://example.com/old", "source": "네이버 뉴스", "published_date": days_ago().isoformat()}],
             "review_candidates": [],
             "quality": {"editorial_version": 3},
         })
@@ -400,7 +403,7 @@ class EditorialTests(unittest.TestCase):
         from main import run_newsletter_pipeline
         existing = json.dumps({
             "review_status": "draft",
-            "items": [{"title": "old", "url": "https://example.com/old", "source": "네이버 뉴스", "published_date": "2026-11-01T00:00:00"}],
+            "items": [{"title": "old", "url": "https://example.com/old", "source": "네이버 뉴스", "published_date": days_ago().isoformat()}],
             "review_candidates": [],
             "quality": {"editorial_version": 4},
         })
