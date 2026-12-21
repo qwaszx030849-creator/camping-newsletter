@@ -410,5 +410,21 @@ class EditorialTests(unittest.TestCase):
         with patch("main.os.path.exists", return_value=True), patch("builtins.open", mock_open(read_data=existing)), patch("main.collect_all_content", return_value=[]):
             run_newsletter_pipeline(skip_send=True)
 
+    def test_previous_issue_date_is_regenerated_even_with_current_editorial_version(self):
+        from main import run_newsletter_pipeline
+        existing = json.dumps({
+            "review_status": "draft",
+            "items": [{"title": "old", "url": "https://example.com/old", "source": "네이버 뉴스", "published_date": "2026-12-15T00:00:00"}],
+            "review_candidates": [],
+            "week_info": {"date": "2026-12-15"},
+            "quality": {"editorial_version": 15},
+        })
+        current_week = {
+            "year": 2026, "month": 12, "week": 52, "week_of_month": 3,
+            "date": "2026-12-21", "display": "2026년 12월 3주차",
+        }
+        with patch("main.get_week_info", return_value=current_week), patch("main.os.path.exists", return_value=True), patch("builtins.open", mock_open(read_data=existing)), patch("main.collect_all_content", return_value=[]):
+            run_newsletter_pipeline(skip_send=True)
+
 if __name__ == "__main__":
     unittest.main()
